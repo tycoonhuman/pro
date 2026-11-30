@@ -140,3 +140,59 @@ export const creerDemande = async (saisie: Record<string, unknown>) =>
 /** Désinscription des alertes de zone, par le lien du mail (D-136). */
 export const desinscrireAlertes = async (jetonStop: string) =>
   (await appel<Resultat>(`alertes/stop/${jeton(jetonStop)}`, {})) ?? echec;
+
+/* ------------------------------------------------------------------ */
+/* L'espace artisan (D-163) : profil, connexion par lien, annonces.    */
+/* ------------------------------------------------------------------ */
+
+export type ProfilArtisan = {
+  societe: string;
+  contact: string | null;
+  telephone: string | null;
+  email: string | null;
+  siret: string | null;
+  metiers: string[];
+  ville: string | null;
+  rayonKm: number;
+  alertes: boolean;
+  pause: boolean;
+  aCompleter: boolean;
+};
+/** Une annonce : ni client, ni adresse, seulement le travail, le secteur et la distance. */
+export type Annonce = {
+  id: string;
+  metier: string;
+  secteur: string;
+  description: string;
+  dateSouhaitee: string | null;
+  km: number;
+  placesRestantes: number;
+  publieeLe: string;
+};
+export type ReponseEspace = {
+  token: string;
+  statut: Statut;
+  secteur: string;
+  description: string;
+  prixCentimes: number | null;
+  envoyeeLe: string;
+};
+export type Espace = { profil: ProfilArtisan; annonces: Annonce[]; reponses: ReponseEspace[] };
+
+const artisan = (id: string) => `artisans/${encodeURIComponent(id)}`;
+
+export const inscrireArtisan = async (saisie: Record<string, unknown>) =>
+  (await appel<Resultat>("artisans/inscription", saisie)) ?? echec;
+export const demanderConnexion = async (email: string) =>
+  (await appel<Resultat>("artisans/connexion", { email })) ?? echec;
+export const ouvrirSessionGmao = async (jetonLien: string) =>
+  (await appel<Resultat<{ artisanId: string }>>("artisans/session", { jeton: jetonLien })) ?? echec;
+/** `null` : la fiche n'existe plus, ou la GMAO a répondu autre chose qu'un espace. */
+export const lireEspace = async (id: string): Promise<Espace | null> => {
+  const espace = await appel<Espace>(`${artisan(id)}/espace`);
+  return espace && "profil" in espace ? espace : null;
+};
+export const modifierProfil = async (id: string, saisie: Record<string, unknown>) =>
+  (await appel<Resultat>(`${artisan(id)}/profil`, saisie)) ?? echec;
+export const repondreAnnonce = async (id: string, annonce: string) =>
+  (await appel<{ ok: true; token: string } | { ok: false; message: string }>(`${artisan(id)}/repondre`, { annonce })) ?? echec;

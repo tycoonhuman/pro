@@ -4,6 +4,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { cookies } from "next/headers";
 
+import { lireArtisan, scellerArtisan } from "@/lib/jeton-session";
+
 /**
  * L'espace Tycoon du site pro : un mot de passe (`PRO_ADMIN_PASSWORD`) ouvre
  * une session signée de 12 heures (`PRO_SESSION_SECRET`). Sans ces deux
@@ -64,4 +66,39 @@ export async function sessionTycoon(): Promise<boolean> {
   const [fin, signature] = valeur.split(".");
   if (!fin || !signature || !egal(signature, signer(fin, secret))) return false;
   return Number(fin) > Date.now() / 1000;
+}
+
+/* ------------------------------------------------------------------ */
+/* L'espace artisan : une session de 30 jours, ouverte par le lien du  */
+/* mail. Le cookie porte l'identifiant de la fiche, signé.             */
+/* ------------------------------------------------------------------ */
+
+const COOKIE_ARTISAN = "tycoon_artisan";
+const DUREE_ARTISAN_S = 30 * 24 * 60 * 60;
+
+export async function ouvrirSessionArtisan(artisanId: string): Promise<boolean> {
+  const secret = process.env.PRO_SESSION_SECRET?.trim();
+  if (!secret) return false;
+  const fin = Math.floor(Date.now() / 1000) + DUREE_ARTISAN_S;
+  (await cookies()).set(COOKIE_ARTISAN, scellerArtisan(artisanId, fin, secret), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: DUREE_ARTISAN_S,
+  });
+  return true;
+}
+
+export async function fermerSessionArtisan(): Promise<void> {
+  (await cookies()).delete(COOKIE_ARTISAN);
+}
+
+/** L'identifiant de l'artisan connecté, ou `null`. */
+export async function sessionArtisan(): Promise<string | null> {
+  return lireArtisan(
+    (await cookies()).get(COOKIE_ARTISAN)?.value,
+    process.env.PRO_SESSION_SECRET?.trim(),
+    Date.now() / 1000,
+  );
 }

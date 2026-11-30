@@ -25,8 +25,8 @@ type Commune = { nom: string; codesPostaux?: string[]; codeDepartement?: string;
  * DOM compris) : on tape le nom ou le code postal, on choisit, et la position
  * part avec le formulaire (D-136).
  */
-export function ChampVille({ className }: { className: string }) {
-  const [saisie, setSaisie] = useState("");
+export function ChampVille({ className, initial = "" }: { className: string; initial?: string }) {
+  const [saisie, setSaisie] = useState(initial);
   const [choix, setChoix] = useState<Commune | null>(null);
   const [liste, setListe] = useState<Commune[]>([]);
   const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,7 +34,8 @@ export function ChampVille({ className }: { className: string }) {
   useEffect(() => {
     if (minuterie.current) clearTimeout(minuterie.current);
     const q = saisie.trim();
-    if (choix || q.length < 2) return;
+    // La ville déjà enregistrée, laissée telle quelle, n'a pas à être rechoisie : la GMAO garde sa position.
+    if (choix || q.length < 2 || (initial && saisie === initial)) return;
     minuterie.current = setTimeout(() => {
       const parametre = /^\d{5}$/.test(q) ? `codePostal=${q}` : `nom=${encodeURIComponent(q)}&boost=population`;
       fetch(`https://geo.api.gouv.fr/communes?${parametre}&fields=nom,codesPostaux,codeDepartement,centre&limit=6`)
@@ -42,9 +43,10 @@ export function ChampVille({ className }: { className: string }) {
         .then((communes: Commune[]) => setListe(communes.filter((c) => c.centre)))
         .catch(() => setListe([]));
     }, 250);
-  }, [saisie, choix]);
+  }, [saisie, choix, initial]);
 
   const libelle = (c: Commune) => `${c.nom} (${c.codesPostaux?.[0] ?? c.codeDepartement ?? ""})`;
+  const intacte = Boolean(initial) && !choix && saisie === initial;
 
   return (
     <div className="relative">
@@ -60,7 +62,7 @@ export function ChampVille({ className }: { className: string }) {
         placeholder="Villeurbanne ou 69100"
         className={className}
       />
-      <input type="hidden" name="ville" value={choix ? libelle(choix) : ""} />
+      <input type="hidden" name="ville" value={choix ? libelle(choix) : intacte ? initial : ""} />
       <input type="hidden" name="lat" value={choix?.centre?.coordinates[1] ?? ""} />
       <input type="hidden" name="lon" value={choix?.centre?.coordinates[0] ?? ""} />
       {!choix && liste.length ? (
@@ -81,7 +83,7 @@ export function ChampVille({ className }: { className: string }) {
           ))}
         </ul>
       ) : null}
-      {!choix && saisie.trim().length >= 2 ? (
+      {!choix && !intacte && saisie.trim().length >= 2 ? (
         <p className="mt-1 text-xs text-slate-500">Choisissez votre ville dans la liste.</p>
       ) : null}
     </div>

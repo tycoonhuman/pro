@@ -26,6 +26,9 @@ export default function Racine({ children }: { children: React.ReactNode }) {
               </span>
               <span className="text-sm font-semibold tracking-wide text-brand">Pro</span>
             </Link>
+            <Link href="/espace" className="rounded-lg px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10">
+              Mon espace
+            </Link>
           </div>
           <div className="h-1 bg-brand" />
         </header>
